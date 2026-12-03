@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Spill — V60 Pour-Over Guide</title>
+<title>Spill — Pour-Over & Immersion Guide</title>
 <style>
 :root{ --bg:#F2F2F7; --card:#fff; --ink:#1c1c1e; --sub:#8e8e93; --line:#e5e5ea; --acc:#8B5E34; --acc-soft:#f5ede3; }
 *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -81,6 +81,10 @@ textarea:focus{ outline:none; border-color:var(--acc); background:#fff; }
 .dimview .dv{ flex:0 0 14px; font-size:13px; font-weight:600; text-align:right; }
 .search-link{ display:block; text-align:center; margin-top:10px; font-size:14px; color:var(--acc); }
 .hidden{ display:none !important; }
+/* flavor wheel */
+#wheel-svg{ max-width:380px; margin:0 auto; }
+#wheel-svg svg{ width:100%; height:auto; display:block; }
+#wheel-svg text{ font-family:inherit; pointer-events:none; }
 /* brew timer overlay */
 #brew-timer{ position:fixed; inset:0; z-index:100; background:var(--bg); display:flex; flex-direction:column; padding:calc(env(safe-area-inset-top) + 16px) 20px calc(env(safe-area-inset-bottom) + 20px); }
 #brew-timer.bt-hidden{ display:none; }
@@ -136,11 +140,13 @@ textarea:focus{ outline:none; border-color:var(--acc); background:#fff; }
     </div>
     <div class="card">
       <h2>Brewing</h2>
+      <div class="field"><label>Brewer</label><div class="seg" id="seg-brewer"></div></div>
       <div class="field"><label>Hot / Iced</label><div class="seg" id="seg-style"></div></div>
       <div class="field"><label>Coffee dose (g)</label><input id="in-dose" type="text" inputmode="decimal" autocomplete="off" placeholder="15"></div>
       <div class="field"><label>Water temp (°C) — optional</label><input id="in-temp" type="text" inputmode="decimal" autocomplete="off" placeholder="Recipe default"></div>
       <div class="field"><label>Grinder</label><input id="in-grinder" autocomplete="off" placeholder="Select your grinder…"><div class="combo-list" id="list-grinder"></div></div>
-      <div class="field"><label>Pour style</label><input id="in-pour" autocomplete="off" placeholder="2 pours"><div class="combo-list" id="list-pour"></div></div>
+      <div class="field hidden" id="switch-field"><label>Switch style</label><div class="seg" id="seg-switch"></div></div>
+      <div class="field" id="pour-field"><label>Pour style</label><input id="in-pour" autocomplete="off" placeholder="2 pours"><div class="combo-list" id="list-pour"></div></div>
       <h2 style="margin-top:18px">Tune your cup</h2>
       <div class="chips" id="tune-btns"></div>
     </div>
@@ -151,8 +157,11 @@ textarea:focus{ outline:none; border-color:var(--acc); background:#fff; }
     <div class="card" id="logform-card">
       <h2>Log this brew</h2>
       <div class="field"><label>Your rating</label><div class="stars" id="stars"></div></div>
-      <div class="field"><label>Aroma notes</label><div class="chips" id="chips-aroma"></div></div>
-      <div class="field"><label>Flavor notes</label><div class="chips" id="chips-flavor"></div></div>
+      <div class="field"><label>Tasting notes — flavor wheel</label>
+        <div id="wheel-svg"></div>
+        <div id="wheel-hint" style="font-size:13px;color:var(--sub);text-align:center;margin:6px 0 2px"></div>
+        <div class="chips" id="chips-wheel"></div>
+      </div>
       <div class="field"><label>Taste profile</label><div id="dims"></div></div>
       <div id="log-actual-note" style="font-size:13px;color:var(--sub);margin:-2px 0 10px"></div>
       <div class="field"><label>Photo — bag / lot label (optional)</label>
@@ -333,6 +342,48 @@ const GRINDERS=[
 const AROMAS=["Floral","Jasmine","Bergamot","Orange blossom","Fruity","Citrus","Berry","Chocolate","Nutty","Caramel","Honey","Spicy","Earthy","Herbal"];
 const FLAVORS=["Sweet","Bright","Balanced","Clean","Juicy","Tea-like","Stone fruit","Tropical fruit","Lychee","Silky","Heavy body","Light body","Long finish","Bitter","Sour"];
 const TASTE_DIMS=["Sweetness","Acidity","Body","Bitterness","Aroma"];
+/* Flavor wheel taxonomy — same family → group → note structure as the
+   Coffee Taster's Flavor Wheel poster, rebuilt as data so every segment
+   is a real tappable target (the poster image itself is not used). */
+const WHEEL=[
+ {name:"Floral", color:"#E58AA5", darkText:true, groups:[
+  {name:"Black Tea", notes:["Black Tea"]},
+  {name:"Floral", notes:["Chamomile","Rose","Jasmine"]}]},
+ {name:"Fruity", color:"#D94F3D", groups:[
+  {name:"Berry", notes:["Blackberry","Raspberry","Blueberry","Strawberry"]},
+  {name:"Dried Fruit", notes:["Raisin","Prune"]},
+  {name:"Other Fruit", notes:["Coconut","Cherry","Pomegranate","Pineapple","Grape","Peach","Pear","Apple"]},
+  {name:"Citrus Fruit", notes:["Grapefruit","Orange","Lemon","Lime"]}]},
+ {name:"Sour/Fermented", color:"#A8B83E", darkText:true, groups:[
+  {name:"Sour", notes:["Sour Aromatics","Acetic Acid","Butyric Acid","Isovaleric Acid","Citric Acid","Malic Acid"]},
+  {name:"Alcohol/Fermented", notes:["Winey","Whiskey","Fermented","Overripe"]}]},
+ {name:"Green/Vegetative", color:"#5FA84F", groups:[
+  {name:"Olive Oil", notes:["Olive Oil"]},
+  {name:"Raw", notes:["Raw"]},
+  {name:"Green/Vegetative", notes:["Under-ripe","Peapod","Fresh","Dark Green","Vegetative","Hay-like","Herb-like"]},
+  {name:"Beany", notes:["Beany"]}]},
+ {name:"Other", color:"#7E8FA6", groups:[
+  {name:"Papery/Musty", notes:["Stale","Cardboard","Papery","Woody","Moldy/Damp","Musty/Dusty","Musty/Earthy","Animalic","Meaty/Brothy","Phenolic"]},
+  {name:"Chemical", notes:["Bitter","Salty","Medicinal","Petroleum","Skunky","Rubber"]}]},
+ {name:"Roasted", color:"#8B5E34", groups:[
+  {name:"Pipe Tobacco", notes:["Pipe Tobacco"]},
+  {name:"Tobacco", notes:["Tobacco"]},
+  {name:"Burnt", notes:["Acrid","Ashy","Smoky","Brown Roast","Burnt"]},
+  {name:"Cereal", notes:["Grain","Malt"]}]},
+ {name:"Spices", color:"#B56576", groups:[
+  {name:"Pungent", notes:["Pungent"]},
+  {name:"Pepper", notes:["Pepper"]},
+  {name:"Brown Spice", notes:["Anise","Nutmeg","Cinnamon","Clove"]}]},
+ {name:"Nutty/Cocoa", color:"#C08552", darkText:true, groups:[
+  {name:"Nutty", notes:["Peanuts","Hazelnut","Almond"]},
+  {name:"Cocoa", notes:["Chocolate","Dark Chocolate"]}]},
+ {name:"Sweet", color:"#E9A13B", darkText:true, groups:[
+  {name:"Brown Sugar", notes:["Molasses","Maple Syrup","Caramelized","Honey"]},
+  {name:"Vanilla", notes:["Vanilla"]},
+  {name:"Vanillin", notes:["Vanillin"]},
+  {name:"Overall Sweet", notes:["Overall Sweet"]},
+  {name:"Sweet Aromatics", notes:["Sweet Aromatics"]}]}
+];
 const TUNES={
   brighter:{label:"Brighter", grind:1, temp:0, why:"A coarser grind shortens extraction, letting bright acids shine before bitterness catches up."},
   sweeter:{label:"Sweeter", grind:-1, temp:1, why:"A finer grind plus hotter water push extraction deeper into the sweet spot."},
@@ -348,6 +399,7 @@ function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;",
 
 /* ================= state ================= */
 const sel={ bean:"", origin:"", farm:"", plot:"", lot:"", process:"", alt:"", roast:"", style:"", dose:"", grinder:"", pour:"",
+  brewer:"", switchStyle:"",
   customBean:false, customOrigin:false, doseManual:false };
 /* select-all on focus for the dose field (iOS Safari: type=number ignores select()) */
 function selectAllOnFocus(el){
@@ -416,11 +468,19 @@ function buildSeg(id, options, get, pick){
   });
 }
 function refreshSegs(){
-  [["seg-process","process"],["seg-roast","roast"],["seg-style","style"]].forEach(([id,key])=>{
+  [["seg-process","process"],["seg-roast","roast"],["seg-style","style"],["seg-brewer","brewer"],["seg-switch","switchStyle"]].forEach(([id,key])=>{
     const box=$(id); if(!box) return;
-    box.querySelectorAll("button").forEach(b=>b.classList.toggle("on", b.dataset.val===sel[key]));
+    const cur=key==="brewer"?(sel.brewer||"V60"):key==="switchStyle"?(sel.switchStyle||"Immersion"):sel[key];
+    box.querySelectorAll("button").forEach(b=>b.classList.toggle("on", b.dataset.val===cur));
   });
   refreshClearBtns();
+}
+function refreshBrewerUI(){
+  const isSw=(sel.brewer||"V60")==="Hario Switch";
+  const swOpen=isSw&&((sel.switchStyle||"Immersion")==="Open");
+  const sf=$("switch-field"), pf=$("pour-field");
+  if(sf) sf.classList.toggle("hidden",!isSw);
+  if(pf) pf.classList.toggle("hidden",isSw&&!swOpen);
 }
 function refreshClearBtns(){
   const b=$("clear-bean"), o=$("clear-origin"), bi=$("in-bean"), oi=$("in-origin");
@@ -434,24 +494,31 @@ function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
 
 function buildRecipe(){
   const iced=sel.style==="Iced";
+  const brewer=sel.brewer||"V60";
+  const swStyle=brewer==="Hario Switch"?(sel.switchStyle||"Immersion"):"";
+  const swK=swStyle==="Kasuya hybrid"&&!iced; // iced hybrid falls back to plain immersion
+  const swI=swStyle==="Immersion"||(swStyle==="Kasuya hybrid"&&iced);
   const roast=findByName(ROASTS,sel.roast)||ROASTS[1];
   const proc=findByName(PROCESSES,sel.process);
   const alt=altBand();
   const origin=ORIGINS.find(o=>o.n===sel.origin);
 
   const doseNum=parseFloat(sel.dose);
-  const dose=(doseNum>0&&doseNum<=60)?Math.round(doseNum*10)/10:(iced?20:15);
+  const dose=(doseNum>0&&doseNum<=60)?Math.round(doseNum*10)/10:(iced||brewer==="Hario Switch"?20:15);
   const farmMap=farmRecipeMap();
-  const fp=(!iced&&farmMap&&sel.process&&farmMap[sel.process])?farmMap[sel.process]:null;
+  const fp=(!iced&&farmMap&&sel.process&&farmMap[sel.process]&&!(brewer==="Hario Switch"&&swStyle!=="Open"))?farmMap[sel.process]:null;
   let ratio=iced?16:roast.ratio;
   if(!iced&&proc&&proc.n==="Honey") ratio=16;
   if(fp) ratio=fp.ratio;
+  if(swK) ratio=14;
 
   const water=Math.round(dose*ratio);
   let grindIdx=2+roast.grind+(proc?proc.grind:0)+(alt?alt.grind:0)+(iced?-1:0);
   if(sel.origin&&sel.origin.indexOf("Guji")>=0&&proc&&proc.n==="Natural") grindIdx+=1;
   grindIdx=clamp(grindIdx,0,4);
   if(fp) grindIdx=fp.grind;
+  if(swI) grindIdx=clamp(grindIdx+1,0,4);
+  if(swK) grindIdx=2;
 
   let temp=iced?94:roast.temp;
   if(proc) temp+=proc.temp;
@@ -460,6 +527,7 @@ function buildRecipe(){
   if(iced&&sel.roast==="Dark") temp-=2;
   temp=clamp(Math.round(temp),85,96);
   if(fp) temp=fp.temp;
+  if(swK) temp=90;
 
   const tuneKey=sel.tune&&TUNES[sel.tune]?sel.tune:null;
   if(tuneKey){
@@ -478,13 +546,26 @@ function buildRecipe(){
   const hotWater=iced?water-ice:water;
   let totalTime=iced?"2:30–3:00":pour==="4:6 (5 pours)"?"3:15–3:45":pour==="3 pours"?"3:00–3:30":"2:45–3:15";
   if(fp) totalTime=fp.total;
+  if(swI) totalTime=iced?"2:30–3:00":"3:00–3:30";
+  if(swK) totalTime="≈1:45–2:15";
 
   // pour schedule
   const steps=[];
   const wTarget=iced?hotWater:water;
   const hw=iced?" hot water":"";
   const finishStep=iced?`Drawdown finishes. Swirl the carafe to melt the remaining ice and serve.`:`Drawdown finishes. Remove the dripper, swirl the carafe, and serve.`;
-  if(fp){
+  if(swI){
+    const wI=iced?hotWater:water;
+    steps.push({t:"0:00", d:`<b>Switch closed.</b> Pour all <b>${wI}g</b>${iced?" hot water":""} at ${temp}°C over the grounds. Stir gently until every ground is wet.`});
+    steps.push({t:"0:30", d:`<b>Break the crust:</b> one gentle stir across the surface to sink the floating grounds, then let it steep undisturbed.`});
+    steps.push({t:iced?"1:30":"2:00", d:`<b>Open the switch</b> and let it draw down${iced?" over the ice":""}.`});
+    steps.push({t:totalTime, d:finishStep});
+  }else if(swK){
+    steps.push({t:"0:00", d:`<b>Switch open.</b> Bloom: pour <b>${bloom}g</b> at ${temp}°C in slow spirals, wetting all grounds. Swirl gently, then wait <b>${bloomTime} sec</b> in total, from the start of the pour.`});
+    steps.push({t:"0:30", d:`<b>Close the switch.</b> Pour to <b>${water}g</b> total, then let it steep.`});
+    steps.push({t:"1:15", d:`<b>Open the switch</b> and let it draw down.`});
+    steps.push({t:totalTime, d:finishStep});
+  }else if(fp){
     fp.steps.forEach(st=>{
       steps.push({t:st.t, d:`<b>${st.label}:</b> pour to <b>${Math.round(wTarget*st.f)}g</b> total at ${temp}°C. ${st.note}`});
     });
@@ -523,6 +604,11 @@ function buildRecipe(){
   // tips
   const tips=[];
   if(fp) tips.push(fp.note);
+  if(swI) tips.push("Switch immersion is forgiving: if the cup tastes weak, steep 30 seconds longer before you change the grind. Rinse the filter with the switch closed, then open it to drain before dosing.");
+  if(swK) tips.push("Kasuya hybrid — Tetsu Kasuya's Switch method. The open bloom keeps the cup clean; the closed steep that follows builds sweetness and body. The original is 20g / 280g at 90\u00B0C — your dose is scaled at the same 1:14.");
+  if(swStyle==="Kasuya hybrid"&&iced) tips.push("Iced: the hybrid's short steep washes out over ice, so this brew uses plain immersion instead.");
+  if(brewer==="Hario Switch"&&swStyle==="Open") tips.push("With the switch open, the Switch pours like a V60 — the pour schedules apply as-is. Farm profiles are written for the V60 and are skipped here.");
+  if(brewer==="Hario Switch"&&swStyle!=="Open"&&farmMap) tips.push("Farm profiles are written for the V60, so the Switch uses its own methods for this coffee.");
   if(roast.tip) tips.push(roast.tip);
   if(proc&&proc.tip) tips.push(proc.tip);
   if(pour==="4:6 (5 pours)") tips.push("4:6 method: first 2 pours (40%) set sweetness — pour them slower for a sweeter cup; last 3 pours (60%) set strength.");
@@ -534,7 +620,9 @@ function buildRecipe(){
   if(sel.customBean||sel.customOrigin) tips.push("This coffee is not in the built-in list, so the recipe uses the process, roast, and altitude settings as the baseline. Use the web search below to find roast-specific tips.");
 
   return { dose, ratio:ratio.toFixed(1), water, hotWater, ice, temp, baseTemp, bloom, bloomTime,
-    grind:GRINDS[grindIdx], grindIdx, steps, totalTime, tips, iced, tune:tuneKey, pour:fp?fp.tag:pour };
+    grind:GRINDS[grindIdx], grindIdx, steps, totalTime, tips, iced, tune:tuneKey,
+    brewer, switchStyle:swStyle,
+    pour:fp?fp.tag:(brewer==="Hario Switch"?(swStyle==="Open"?pour:"Switch · "+(swK?"Kasuya hybrid":"Immersion")):pour) };
 }
 
 function grindRef(idx){
@@ -558,7 +646,8 @@ function renderRecipe(){
   if(sel.dose) used.push(sel.dose+"g");
   if(sel.temp) used.push(sel.temp+"°C (your temp)");
   if(sel.grinder) used.push(sel.grinder);
-  if(sel.pour) used.push(sel.pour);
+  if(sel.brewer==="Hario Switch") used.push("Hario Switch · "+(sel.switchStyle||"Immersion"));
+  else if(sel.pour) used.push(sel.pour);
   if(sel.tune) used.push("tuned: "+TUNES[sel.tune].label);
   let html=`
     <div class="spec"><span class="k">Coffee</span><span class="v">${r.dose}g</span></div>
@@ -633,6 +722,8 @@ function paintDim(bar,v){
 function resetDims(){ TASTE_DIMS.forEach(d=>{ dimVals[d]=0; }); buildDims(); }
 let rating=0;
 const pickedAroma=new Set(), pickedFlavor=new Set();
+const pickedWheel=new Set();
+let wheelZoom=[]; // [] = full wheel · [ci] = one family · [ci, gi] = one group
 function buildStars(){
   const box=$("stars"); box.innerHTML="";
   for(let i=1;i<=5;i++){
@@ -653,6 +744,114 @@ function buildChips(id, items, set){
     const b=document.createElement("button");
     b.type="button"; b.textContent=t;
     b.onclick=()=>{ set.has(t)?set.delete(t):set.add(t); b.classList.toggle("on"); };
+    box.appendChild(b);
+  });
+}
+/* ================= flavor wheel ================= */
+function buzz(){ try{ if(navigator.vibrate) navigator.vibrate(10); }catch(e){} }
+function wheelLeaves(cat){ return cat.groups.reduce((s,g)=>s+g.notes.length,0); }
+function polarPt(cx,cy,r,aDeg){ const rad=(aDeg-90)*Math.PI/180; return [cx+r*Math.cos(rad), cy+r*Math.sin(rad)]; }
+function sectorPath(cx,cy,r1,r2,a0,a1){
+  if(a1-a0>=360) a1=a0+359.99; // a full-circle arc collapses in SVG; leave a hairline gap
+  const p0=polarPt(cx,cy,r2,a0), p1=polarPt(cx,cy,r2,a1), p2=polarPt(cx,cy,r1,a1), p3=polarPt(cx,cy,r1,a0);
+  const laf=(a1-a0)>180?1:0;
+  return "M"+p0[0].toFixed(1)+","+p0[1].toFixed(1)+
+    " A"+r2+","+r2+" 0 "+laf+" 1 "+p1[0].toFixed(1)+","+p1[1].toFixed(1)+
+    " L"+p2[0].toFixed(1)+","+p2[1].toFixed(1)+
+    " A"+r1+","+r1+" 0 "+laf+" 0 "+p3[0].toFixed(1)+","+p3[1].toFixed(1)+" Z";
+}
+function wheelLabel(a,r,text,baseSize,fill,bold,r1,r2){
+  // radial label: its length runs along the ring's thickness, so shrink to fit
+  // and skip labels that would come out unreadably small
+  const fit=(r2-r1-6)/(Math.max(1,text.length)*0.54);
+  if(fit<6.8) return "";
+  const size=Math.min(baseSize,fit);
+  const p=polarPt(170,170,r,a);
+  const rot=(a>90&&a<270)?a+90:a-90; // flip on the left half so text is never upside down
+  return `<text x="${p[0].toFixed(1)}" y="${p[1].toFixed(1)}" transform="rotate(${rot.toFixed(1)} ${p[0].toFixed(1)} ${p[1].toFixed(1)})" font-size="${size.toFixed(1)}" fill="${fill}"${bold?' font-weight="700"':""} text-anchor="middle" dominant-baseline="middle">${esc(text)}</text>`;
+}
+function wheelCenter(title){
+  return `<g data-wback="1" style="cursor:pointer"><circle cx="170" cy="170" r="35" fill="#fff" stroke="#e5e5ea"/>`+
+    `<text x="170" y="163" text-anchor="middle" font-size="12" font-weight="700" fill="#1c1c1e">${esc(title)}</text>`+
+    `<text x="170" y="180" text-anchor="middle" font-size="11" fill="#8e8e93">‹ Back</text></g>`;
+}
+function drawWheel(){
+  const wrap=$("wheel-svg"); if(!wrap) return;
+  const parts=[];
+  const seg=(r1,r2,a0,a1,fill,op,attrs)=>{
+    parts.push(`<path d="${sectorPath(170,170,r1,r2,a0,a1)}" fill="${fill}" fill-opacity="${op}" stroke="#fff" stroke-width="1.2" style="cursor:pointer" ${attrs||""}/>`);
+  };
+  if(wheelZoom.length===0){
+    const total=WHEEL.reduce((s,c)=>s+wheelLeaves(c),0);
+    let a=0;
+    WHEEL.forEach((cat,ci)=>{
+      const span=360*wheelLeaves(cat)/total, a0=a, a1=a+span; a=a1;
+      seg(34,88,a0,a1,cat.color,1,`data-wz="${ci}"`);
+      if(span>=11) parts.push(wheelLabel((a0+a1)/2,61,cat.name,11.5,cat.darkText?"#1c1c1e":"#fff",true,34,88));
+      let ga=a0;
+      cat.groups.forEach(g=>{
+        const gs=span*g.notes.length/wheelLeaves(cat), g0=ga, g1=ga+gs; ga=g1;
+        seg(88,126,g0,g1,cat.color,.68,`data-wz="${ci}"`);
+        if(gs>=9) parts.push(wheelLabel((g0+g1)/2,107,g.name,9,"#1c1c1e",false,88,126));
+        let la=g0;
+        g.notes.forEach(n=>{
+          const ls=gs/g.notes.length, l0=la, l1=la+ls; la=l1;
+          seg(126,166,l0,l1,cat.color,pickedWheel.has(n)?1:.42,`data-wz="${ci}"`);
+        });
+      });
+    });
+    parts.push(`<circle cx="170" cy="170" r="35" fill="#fff" stroke="#e5e5ea"/><text x="170" y="163" text-anchor="middle" font-size="12" font-weight="700" fill="#1c1c1e">Flavor</text><text x="170" y="180" text-anchor="middle" font-size="12" font-weight="700" fill="#1c1c1e">wheel</text>`);
+  }else if(wheelZoom.length===1){
+    const cat=WHEEL[wheelZoom[0]];
+    let a=0;
+    cat.groups.forEach((g,gi)=>{
+      const span=360*g.notes.length/wheelLeaves(cat), a0=a, a1=a+span; a=a1;
+      seg(34,96,a0,a1,cat.color,.8,`data-wg="${gi}"`);
+      if(span>=8) parts.push(wheelLabel((a0+a1)/2,65,g.name,10.5,"#1c1c1e",true,34,96));
+      let la=a0;
+      g.notes.forEach(n=>{
+        const ls=span/g.notes.length, l0=la, l1=la+ls; la=l1;
+        const isSel=pickedWheel.has(n);
+        seg(96,166,l0,l1,cat.color,isSel?1:.5,`data-wn="${esc(n)}"`);
+        if(ls>=5.5) parts.push(wheelLabel((l0+l1)/2,131,n+(isSel?" ✓":""),10,"#1c1c1e",false,96,166));
+      });
+    });
+    parts.push(wheelCenter(cat.name));
+  }else{
+    const cat=WHEEL[wheelZoom[0]], g=cat.groups[wheelZoom[1]];
+    let a=0;
+    g.notes.forEach(n=>{
+      const span=360/g.notes.length, a0=a, a1=a+span; a=a1;
+      const isSel=pickedWheel.has(n);
+      seg(34,166,a0,a1,cat.color,isSel?1:.55,`data-wn="${esc(n)}"`);
+      if(span>=5) parts.push(wheelLabel((a0+a1)/2,100,n+(isSel?" ✓":""),11.5,"#1c1c1e",false,34,166));
+    });
+    parts.push(wheelCenter(g.name));
+  }
+  wrap.innerHTML=`<svg viewBox="0 0 340 340" role="img" aria-label="Flavor wheel">${parts.join("")}</svg>`;
+  wrap.querySelectorAll("[data-wz]").forEach(p=>{ p.onclick=()=>{ buzz(); wheelZoom=[+p.getAttribute("data-wz")]; drawWheel(); }; });
+  wrap.querySelectorAll("[data-wg]").forEach(p=>{ p.onclick=()=>{ buzz(); wheelZoom=[wheelZoom[0],+p.getAttribute("data-wg")]; drawWheel(); }; });
+  wrap.querySelectorAll("[data-wn]").forEach(p=>{ p.onclick=()=>{ buzz(); const n=p.getAttribute("data-wn");
+    if(pickedWheel.has(n)) pickedWheel.delete(n); else pickedWheel.add(n);
+    drawWheel(); renderWheelChips(); }; });
+  const bk=wrap.querySelector("[data-wback]");
+  if(bk) bk.onclick=()=>{ buzz(); wheelZoom.pop(); drawWheel(); };
+  const hint=$("wheel-hint");
+  if(hint) hint.textContent=wheelZoom.length===0?"Tap a flavor family to zoom in.":
+    wheelZoom.length===1?"Tap a note to add it — tap the inner ring to zoom into a group.":"Tap a note to add or remove it.";
+}
+function renderWheelChips(){
+  const box=$("chips-wheel"); if(!box) return;
+  box.innerHTML="";
+  const arr=[...pickedWheel];
+  if(!arr.length){
+    box.innerHTML=`<span style="font-size:13px;color:var(--sub)">No notes picked yet — tap the wheel.</span>`;
+    return;
+  }
+  arr.forEach(n=>{
+    const b=document.createElement("button");
+    b.type="button"; b.className="on"; b.textContent=n+" ×";
+    b.onclick=()=>{ buzz(); pickedWheel.delete(n); drawWheel(); renderWheelChips(); };
     box.appendChild(b);
   });
 }
@@ -726,11 +925,12 @@ function saveBrew(){
     roast:sel.roast, style:sel.style,
     recipe:lastRecipe?{dose:lastRecipe.dose,water:lastRecipe.water,ice:lastRecipe.ice,
       temp:lastRecipe.temp,grind:lastRecipe.grind.d,grindIdx:lastRecipe.grindIdx,
-      ratio:lastRecipe.ratio,pour:lastRecipe.pour,target:lastRecipe.totalTime}:null,
+      ratio:lastRecipe.ratio,pour:lastRecipe.pour,target:lastRecipe.totalTime,
+      brewer:lastRecipe.brewer||"V60",switchStyle:lastRecipe.switchStyle||""}:null,
     actual,
     photo:(typeof pendingPhoto!=="undefined"&&pendingPhoto)?pendingPhoto:null,
     grinder:sel.grinder,
-    rating, aroma:[...pickedAroma], flavor:[...pickedFlavor],
+    rating, aroma:[...pickedAroma], flavor:[...pickedFlavor], wheel:[...pickedWheel],
     dims:Object.assign({},dimVals),
     roaster:$("log-roaster").value.trim(),
     notes:$("log-notes").value.trim()
@@ -742,9 +942,8 @@ function saveBrew(){
     if(savedOk) alert("Saved — but browser storage is nearly full, so the photo was left out.");
   }
   if(!savedOk){ alert("Could not save — browser storage is full. Delete some old log entries and try again."); return; }
-  rating=0; paintStars(); pickedAroma.clear(); pickedFlavor.clear(); resetDims();
-  buildChips("chips-aroma",AROMAS,pickedAroma);
-  buildChips("chips-flavor",FLAVORS,pickedFlavor);
+  rating=0; paintStars(); pickedAroma.clear(); pickedFlavor.clear(); pickedWheel.clear(); wheelZoom=[]; resetDims();
+  drawWheel(); renderWheelChips();
   $("log-notes").value="";
   $("log-roaster").value="";
   if($("log-actual-note")) $("log-actual-note").textContent="";
@@ -817,6 +1016,8 @@ function loadEntry(e){
   sel.bean=e.bean||""; sel.origin=e.origin||""; sel.farm=e.farm||""; sel.plot=e.plot||""; sel.lot=e.lot||"";
   sel.alt=e.alt||""; sel.process=e.process||""; sel.roast=e.roast||""; sel.style=e.style||"";
   sel.grinder=e.grinder||"";
+  sel.brewer=(e.recipe&&e.recipe.brewer)||"";
+  sel.switchStyle=(e.recipe&&e.recipe.switchStyle)||"";
   sel.pour=(e.recipe&&e.recipe.pour&&POUR_STYLES.some(p=>p.n===e.recipe.pour))?e.recipe.pour:"";
   sel.customBean=!!sel.bean&&!BEANS.includes(sel.bean);
   sel.customOrigin=!!sel.origin&&!ORIGINS.some(o=>o.n===sel.origin);
@@ -842,7 +1043,7 @@ function renderLog(){
     const ds=d.toLocaleDateString("en-US",{month:"short",day:"numeric"})+" "+d.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
     const stars="★".repeat(e.rating)+"☆".repeat(5-e.rating);
     const selLine=[e.roaster?("☕ "+e.roaster):"",e.bean,e.origin,e.farm,e.plot,e.lot?("Lot "+e.lot):"",e.process,e.roast,e.style].filter(Boolean).join(" · ");
-    const r=e.recipe?`${e.recipe.dose}g · 1:${e.recipe.ratio} · ${e.recipe.temp}°C · ${esc(e.recipe.grind)}`:"";
+    const r=e.recipe?`${e.recipe.brewer==="Hario Switch"?"Hario Switch · ":""}${e.recipe.dose}g · 1:${e.recipe.ratio} · ${e.recipe.temp}°C · ${esc(e.recipe.grind)}`:"";
     let actLine="";
     if(e.actual&&(e.actual.timeSec||e.actual.temp)){
       const fmtT=s=>{ s=Math.round(s); return Math.floor(s/60)+":"+String(s%60).padStart(2,"0"); };
@@ -854,6 +1055,7 @@ function renderLog(){
     const notes=[];
     if(e.aroma&&e.aroma.length) notes.push("Aroma: "+e.aroma.join(", "));
     if(e.flavor&&e.flavor.length) notes.push("Flavor: "+e.flavor.join(", "));
+    if(e.wheel&&e.wheel.length) notes.push("Notes: "+e.wheel.join(", "));
     if(e.notes) notes.push(e.notes);
     let dimHtml="";
     if(e.dims){
@@ -1117,7 +1319,7 @@ function saveSel(){
 }
 function clearAll(){
   sel.bean=""; sel.origin=""; sel.farm=""; sel.plot=""; sel.lot=""; sel.process=""; sel.alt=""; sel.roast="";
-  sel.style=""; sel.dose=""; sel.grinder=""; sel.pour=""; sel.tune="";
+  sel.style=""; sel.dose=""; sel.grinder=""; sel.pour=""; sel.tune=""; sel.brewer=""; sel.switchStyle="";
   sel.customBean=false; sel.customOrigin=false; sel.doseManual=false;
   applySelToCombos(); onSelChange();
 }
@@ -1131,13 +1333,13 @@ function applySelToCombos(){
   comboPour.set(sel.pour,false);
   refreshSegs();
   $("in-dose").value=sel.dose||"";
-  $("in-dose").placeholder=sel.style==="Iced"?"20":"15";
+  $("in-dose").placeholder=(sel.style==="Iced"||(sel.brewer||"V60")==="Hario Switch")?"20":"15";
   $("in-temp").value=sel.temp||"";
   const _f=$("in-farm"); if(_f) _f.value=sel.farm||"";
   const _p=$("in-plot"); if(_p) _p.value=sel.plot||"";
   const _l=$("in-lot"); if(_l) _l.value=sel.lot||"";
 }
-function onSelChange(){ saveSel(); buildTunes(); lastRecipe=renderRecipe(); }
+function onSelChange(){ saveSel(); buildTunes(); refreshBrewerUI(); lastRecipe=renderRecipe(); }
 
 (function init(){
   try{ Object.assign(sel,JSON.parse(localStorage.getItem(LS_SEL)||"{}")); }catch(e){}
@@ -1159,8 +1361,10 @@ function onSelChange(){ saveSel(); buildTunes(); lastRecipe=renderRecipe(); }
   buildSeg("seg-process",PROCESSES.map(p=>p.n),()=>sel.process,(v)=>{ sel.process=v; onSelChange(); });
   buildSeg("seg-roast",ROASTS.map(r=>r.n),()=>sel.roast,(v)=>{ sel.roast=v; onSelChange(); });
   buildSeg("seg-style",STYLES,()=>sel.style,(v)=>{ sel.style=v;
-    if(!sel.doseManual){ sel.dose=""; $("in-dose").value=""; $("in-dose").placeholder=v==="Iced"?"20":"15"; }
+    if(!sel.doseManual){ sel.dose=""; $("in-dose").value=""; $("in-dose").placeholder=(v==="Iced"||(sel.brewer||"V60")==="Hario Switch")?"20":"15"; }
     onSelChange(); });
+  buildSeg("seg-brewer",["V60","Hario Switch"],()=>sel.brewer||"V60",(v)=>{ sel.brewer=v; onSelChange(); });
+  buildSeg("seg-switch",["Immersion","Kasuya hybrid","Open"],()=>sel.switchStyle||"Immersion",(v)=>{ sel.switchStyle=v; onSelChange(); });
   applySelToCombos();
   $("clear-bean").onclick=()=>{ try{ if(navigator.vibrate) navigator.vibrate(10); }catch(e){}
     comboBean.set("",false); sel.bean=""; sel.customBean=false; onSelChange(); refreshClearBtns(); };
@@ -1172,13 +1376,12 @@ function onSelChange(){ saveSel(); buildTunes(); lastRecipe=renderRecipe(); }
   buildDims();
   buildTunes();
   buildStars(); paintStars();
-  buildChips("chips-aroma",AROMAS,pickedAroma);
-  buildChips("chips-flavor",FLAVORS,pickedFlavor);
+  drawWheel(); renderWheelChips();
   wireScanner();
   wirePhoto();
   selectAllOnFocus($("in-dose"));
   selectAllOnFocus($("log-roaster"));
-  $("in-dose").placeholder=sel.style==="Iced"?"20":"15";
+  $("in-dose").placeholder=(sel.style==="Iced"||(sel.brewer||"V60")==="Hario Switch")?"20":"15";
   if(sel.dose) $("in-dose").value=sel.dose;
   $("in-dose").addEventListener("input",()=>{
     sel.dose=$("in-dose").value.trim();
