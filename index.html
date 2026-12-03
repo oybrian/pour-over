@@ -128,7 +128,7 @@ textarea:focus{ outline:none; border-color:var(--acc); background:#fff; }
       <div class="field hidden" id="scan-status-wrap"><label>Scan result</label><div id="scan-status" style="font-size:14px;color:var(--sub)"></div></div>
       <div class="field"><label>Bean</label><div class="input-wrap"><input id="in-bean" autocomplete="off" placeholder="Type to search…"><button type="button" class="clr-x hidden" id="clear-bean" aria-label="Clear bean">×</button><div class="combo-list" id="list-bean"></div></div></div>
       <div class="field"><label>Origin / region</label><div class="input-wrap"><input id="in-origin" autocomplete="off" placeholder="Type to search…"><button type="button" class="clr-x hidden" id="clear-origin" aria-label="Clear origin">×</button><div class="combo-list" id="list-origin"></div></div></div>
-      <div class="field"><label>Farm / estate — optional</label><input id="in-farm" type="text" autocomplete="off" placeholder="Type it in — e.g. Esmeralda, Elida, El Pergamino"></div>
+      <div class="field"><label>Farm / estate — optional</label><input id="in-farm" type="text" autocomplete="off" placeholder="Type it in — e.g. Esmeralda, Elida, El Pergamino, Totumas"></div>
       <div style="display:flex;gap:10px">
         <div class="field" style="flex:1"><label>Plot — optional</label><input id="in-plot" type="text" autocomplete="off" placeholder="e.g. Nido, Torre, Vuelta"></div>
         <div class="field" style="flex:1"><label>Lot — optional</label><input id="in-lot" type="text" autocomplete="off" placeholder="e.g. 31325, GW DRD"></div>
@@ -275,7 +275,8 @@ const FARM_INFO={
  "Esmeralda":{region:"Panama — Boquete", tip:"Esmeralda Special lots (91+ pts) come from named plots — Nido, at about 2,050m in Cañas Verdes, is the flagship and the source of recent Best of Panama winners. Washed: keep the water hot and the pours gentle; the florals open up as the cup cools, so taste it all the way down."},
  "Elida":{region:"Panama — Boquete", tip:"Elida's top lots are named by plot + process: Torre is the washed, Vuelta the natural, both dark-room dried (DRD). For the natural, grind a touch coarser and keep agitation low — pushed too hard, the fruit turns winey."},
  "El Pergamino":{region:"Panama — Volcán", tip:"Pergamino's Holy Bean Geisha grows at 1,800–2,000m in Bambito, on the Volcán side of Barú. Washed lots are delicate and tea-like — clean water, gentle spirals, do not overheat. Their Catuai Natural is the sweet, forgiving everyday cup."},
- "Longboard":{region:"Panama — Boquete", tip:"Longboard's tiny lots are fermented with wild native yeasts and dried in the dark — expect intense florals and unusual sweetness. Brew a small dose, keep pours gentle, and follow the cup as it cools."}
+ "Longboard":{region:"Panama — Boquete", tip:"Longboard's tiny lots are fermented with wild native yeasts and dried in the dark — expect intense florals and unusual sweetness. Brew a small dose, keep pours gentle, and follow the cup as it cools."},
+ "Totumas":{region:"Panama — Volcán", tip:"Totumas is a small cloud-forest farm at about 1,900m on the Volcán side of Barú, run by the Dietrich family — Karin de la Rosa leads the coffee. Their De La Rosa lot won Best of Panama Geisha Natural in 2023. The Geisha natural (Lost Love) cups unusually clean for a natural: white flowers, mango, pineapple, red apple. Their Catuai gets the same lot separation as the Geisha, so treat it as a specialty lot, not a commodity daily."}
 };
 function farmInfo(){ if(!sel.farm) return null; const f=sel.farm.toLowerCase();
   for(const k in FARM_INFO){ if(f.indexOf(k.toLowerCase())>=0) return {name:k, region:FARM_INFO[k].region, tip:FARM_INFO[k].tip}; } return null; }
@@ -302,15 +303,27 @@ const FARM_RECIPES={
     note:"Farm profile — BlendIn's recipe for Elida Washed DRD (Vuelta plot): 15g/225g (1:15), 96\u00B0C, 100ppm water, Comandante 20 clicks, rested 14 days. No published recipe exists for a washed-DRD Torre lot specifically; this is the closest DRD washed profile."},
   "Natural":{temp:92,ratio:15,grind:3,total:"2:00\u20133:20",tag:"Elida natural (Archers)",
     steps:ARCHERS_STEPS,
-    note:"Farm profile — Archers' recipe for Elida Vuelta Geisha Natural (Lot 0325): 15g, 90\u201393\u00B0C, 700\u2013800\u00B5m grind, 1:15. Vuelta naturals are anaerobically fermented for 3 days in sealed bags, then dark-room dried (DRD)."}
+    note:"Farm profile — Archers' recipe for Elida Vuelta Geisha Natural (Lot 0325): 15g, 90\u201393\u00B0C, 700\u2013800\u00B5m grind, 1:15. Vuelta naturals are anaerobically fermented for 3 days in sealed bags, then dark-room dried (DRD)."},
+  "Washed \u00B7 Catuai":{temp:92,ratio:16,grind:2,total:"2:45\u20133:15",tag:"Elida Catuai washed",
+    steps:[{t:"0:00",f:0.19,label:"Bloom",note:"wet all grounds, swirl gently."},
+           {t:"0:45",f:0.55,label:"Second pour",note:"slow spiral from the centre outward."},
+           {t:"1:30",f:1,label:"Final pour",note:"keep it gentle, then let it draw down."}],
+    note:"Haul profile — Elida Catuai Washed (the 12oz gift bag): 15g/240g, 92\u00B0C. Elida's everyday washed is chocolate-sweet and forgiving — a different cup from their Geisha DRD lots, so it gets its own profile instead of the BlendIn DRD recipe."},
+  "Honey":{temp:92,ratio:16,grind:2,total:"2:45\u20133:15",tag:"Elida Geisha honey",
+    steps:[{t:"0:00",f:0.19,label:"Bloom",note:"wet all grounds, swirl gently."},
+           {t:"0:45",f:0.55,label:"Second pour",note:"slow spiral, keep it gentle."},
+           {t:"1:30",f:1,label:"Final pour",note:"pour in the centre only, then let it draw down."}],
+    note:"Haul profile — Elida Geisha Honey (the 125g gift bag): 15g/240g, 92\u00B0C. Honey process sits between washed and natural — gentle pours and a near-baseline grind keep the sweetness round. It is a small bag, so start here and change one variable at a time."}
  },
  "El Pergamino":{
   "Washed":{temp:92,ratio:15,grind:2,total:"2:00\u20133:20",tag:"Pergamino washed (Archers)",
     steps:ARCHERS_STEPS,
     note:"Farm profile — Archers' recipe for Pergamino Geisha Washed Lot 31325: 15g, 91\u201393\u00B0C, 650\u2013750\u00B5m grind, 1:15. No recipe is published under the Holy Bean name itself; this is the farm's washed Geisha lot recipe."},
-  "Natural":{temp:92,ratio:15,grind:2,total:"2:00\u20133:20",tag:"Pergamino natural (Archers)",
-    steps:ARCHERS_STEPS,
-    note:"Farm profile — Archers publishes a word-for-word identical recipe for Pergamino's Geisha Natural Lot 2425 (15g, 91\u201393\u00B0C, 650\u2013750\u00B5m, 1:15). If the cup tastes heavy, the lever Archers leaves you is grind — one step coarser."}
+  "Natural":{temp:92,ratio:20.8,grind:4,total:"2:30\u20133:00",tag:"Pergamino Geisha natural (farm recipe)",
+    steps:[{t:"0:00",f:0.16,label:"Bloom",note:"wet all grounds and swirl gently; let it bloom until about 0:30."},
+           {t:"0:45",f:0.56,label:"Second pour",note:"pour slowly in circles — reach this weight by about 1:40."},
+           {t:"1:50",f:1,label:"Final pour",note:"top up slowly, keeping the bed flat — finish by about 2:30."}],
+    note:"Farm profile — El Pergamino's own published recipe for their Geisha Natural: 12g/250g (listed as 1:20), 92\u00B0C, medium-coarse grind. The target notes are the ones on the bag — pineapple, floral, sweet, chocolate. If the drawdown runs past 3:00, the farm says to grind coarser."}
  },
  "Longboard":{
   "Washed":{temp:95,ratio:15,grind:1,total:"2:00\u20133:20",tag:"Longboard washed (Archers)",
@@ -319,6 +332,17 @@ const FARM_RECIPES={
   "Natural":{temp:92,ratio:15,grind:2,total:"2:00\u20133:20",tag:"Longboard natural (Archers)",
     steps:ARCHERS_STEPS,
     note:"Farm profile — Archers' recipe for Longboard Windy Ridge RN 11 (natural, cold-ferment, DRD): 15g, 91\u201393\u00B0C, 650\u2013750\u00B5m, 1:15. No washed Windy Ridge V60 recipe is published; Windy Ridge also placed in the 2024 World Brewers Cup final (3rd, in a blend, double immersion)."}
+ },
+ "Totumas":{
+  "Washed":{temp:93,ratio:16,grind:1,total:"2:45\u20133:15",tag:"Totumas Catuai washed",
+    steps:[{t:"0:00",f:0.19,label:"Bloom",note:"wet all grounds, swirl gently."},
+           {t:"0:45",f:0.625,label:"Second pour",note:"slow spiral from the centre outward."},
+           {t:"1:30",f:1,label:"Final pour",note:"keep it gentle, then let it draw down."}],
+    note:"Haul profile — Totumas Catuai Washed (the 12oz daily bags): 15g/240g, 93\u00B0C. Shade-grown at about 1,900m and lot-separated like their Geisha — some Catuai lots cup above 90. Clean and sweet; if the cup tastes flat, grind one step finer before you change the temperature."},
+  "Natural":{temp:93,ratio:16.7,grind:2,total:"2:30\u20133:00",tag:"Totumas Geisha natural \u00B7 Lost Love",
+    steps:[{t:"0:00",f:0.2,label:"Bloom",note:"wet all grounds, swirl gently."},
+           {t:"0:45",f:1,label:"Main pour",note:"one single pour to full weight, slow and gentle — no further pours."}],
+    note:"Haul profile — the 2-pour version settled on for Lost Love: 15g/250g, 93\u00B0C. Fewer pours and less agitation keep the florals clean — white flowers, mango and pineapple over a juicy body. If the drawdown passes 3:00, grind one step coarser; if it runs under 2:30, go one step finer."}
  }
 };
 const STYLES=["Hot","Iced"];
@@ -506,7 +530,8 @@ function buildRecipe(){
   const doseNum=parseFloat(sel.dose);
   const dose=(doseNum>0&&doseNum<=60)?Math.round(doseNum*10)/10:(iced||brewer==="Hario Switch"?20:15);
   const farmMap=farmRecipeMap();
-  const fp=(!iced&&farmMap&&sel.process&&farmMap[sel.process]&&!(brewer==="Hario Switch"&&swStyle!=="Open"))?farmMap[sel.process]:null;
+  const fpKey=farmMap&&sel.process?(((sel.bean==="Catuai"||sel.bean==="Gesha")&&farmMap[sel.process+" \u00B7 "+sel.bean])?sel.process+" \u00B7 "+sel.bean:sel.process):null;
+  const fp=(!iced&&farmMap&&fpKey&&farmMap[fpKey]&&!(brewer==="Hario Switch"&&swStyle!=="Open"))?farmMap[fpKey]:null;
   let ratio=iced?16:roast.ratio;
   if(!iced&&proc&&proc.n==="Honey") ratio=16;
   if(fp) ratio=fp.ratio;
